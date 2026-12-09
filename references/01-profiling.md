@@ -28,11 +28,11 @@ func BenchmarkParse(b *testing.B) {
 
 - 一个基准函数里只能有一个 `b.Loop()` 循环。
 - 每次迭代必须做同样的工作。
-- 循环内若需要重置数据，仍需手动 `b.StopTimer()` / `b.StartTimer()`。
+- 循环内若要排除造数据时间，用手动 `b.StopTimer()` / `b.StartTimer()`，且必须成对：只 Stop 不 Start，下一次 `b.Loop()` 会以 "B.Loop called with timer stopped" 失败。
 
 ```go
 func BenchmarkSortInts(b *testing.B) {
-	ints := make([]int, n)
+	ints := make([]int, 10_000) // 固定规模，便于跨版本比较
 	for b.Loop() {
 		b.StopTimer()
 		fillRandom(ints)
@@ -193,6 +193,7 @@ fr := trace.NewFlightRecorder(trace.FlightRecorderConfig{
 fr.Start()
 defer fr.Stop()
 
+start := time.Now() // 业务请求/健康检查的起点
 if fr.Enabled() && time.Since(start) > 100*time.Millisecond {
 	go func() {
 		f, _ := os.Create("snapshot.trace")
@@ -204,6 +205,7 @@ if fr.Enabled() && time.Since(start) > 100*time.Millisecond {
 
 - 繁忙服务大约每秒产生几 MB trace（官方博客举例约 10 MB/s），按需设置 `MaxBytes`。
 - 典型用途：超时、健康检查失败、P99 毛刺的事后归因。
+- 同一时刻只能有一个活动的 FlightRecorder（`NewFlightRecorder` 文档约束），与 `trace.Start` 可以并存。
 
 ## 4. GODEBUG 与运行时观测
 
@@ -225,18 +227,24 @@ $env:GODEBUG="gctrace=1"; .\app.exe
 ## 5. 逃逸与内联
 
 ```bash
+go build -gcflags=-m=3 ./... 2>&1 | grep -E 'escapes|inline'
+```
+
+PowerShell：
+
+```powershell
 go build -gcflags=-m=3 ./... 2>&1 | Select-String -Pattern 'escapes|inline'
 ```
 
 - `escapes to heap`：堆分配；`does not escape`：可栈分配。
 - `can inline f with cost N`：可内联；超过预算（约 80 个 AST 节点）则不内联。
-- 含闭包、`defer`、`recover`、`select` 的函数通常不被内联。
+- `defer`、`recover`、`go` 会阻止内联；闭包与 `select` 在 Go 1.27 上可内联，旧版本更保守，以 `-m=2` 输出的理由为准。
 - 想确认生成代码：`go build -gcflags=-S`，或 `go tool objdump -s 函数 二进制`。
 
 ## 6. 误读与陷阱
 
 - **采样偏差**：heap profile 按 `runtime.MemProfileRate` 采样；没出现不等于没有。
 - **内联改名**：热点函数被内联后 `list` 可能看不到原名；可用 `-gcflags=all=-l` 关闭内联复测。
-- **GC 时间混入**：`runtime.mallocgc`、`runtime.gcAssistAlloc`、`runtime.gcBgMarkWorker` 占比高说明分配率是主因（官方经验阈值：mallocgc > 15%、gcAssistAlloc > 5%）。
+- **GC 时间混入**：`runtime.mallocgc`、`runtime.gcAssistAlloc`、`runtime.gcBgMarkWorker` 占比高说明分配率是主因（经验阈值，非官方文档：mallocgc > 15%、gcAssistAlloc > 5%）。
 - **单机单次**：30 秒 profile 不代表全天；跨实例采样后再合并。
 - **双工具干扰**：CPU 与内存 profile 同时开会互相污染，分开采集。

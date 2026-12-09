@@ -22,7 +22,7 @@
 - 赋值给接口（装箱）；
 - 被会逃逸的闭包捕获；
 - 存入全局变量，或经指针存入 map/slice；
-- 大小在运行时确定（`make([]T, n)` 中 n 非常量）；
+- 大小在运行时确定（`make([]T, n)` 中 n 非常量）。注意 Go 1.26 起编译器能在更多场景把切片底层数组放到栈上（`-compile=variablemake`），变量长度不一定逃逸，以 `-m` 输出为准；
 - 发送到 channel。
 
 ### 检查
@@ -79,7 +79,7 @@ func handle() {
 
 ## 4. 指针密度与 GC 扫描
 
-- **无指针的切片/map 底层数组不被 GC 扫描**（CompilerOptimizations）。大块纯数据（`[]byte`、`map[[32]byte]struct{...}`）对 GC 几乎无压力。
+- **无指针的切片/map 底层数组不被 GC 扫描**（[GC Guide](https://go.dev/doc/gc-guide)：无指针对象在标记阶段不扫描其内容）。大块纯数据（`[]byte`、`map[[32]byte]struct{...}`）对 GC 几乎无压力。
 - 指针字段集中在结构体前部：GC 扫描到最后一个指针即停止（官方 GC Guide 建议，仅在 GC 成本显著时采用）。
 - 用索引代替指针（`[]T` + `int32` 索引）可降低扫描量与缓存压力，代价是类型安全性下降。
 - 链表/树等指针密集结构对 GC 最不友好；能扁平化就扁平化。
@@ -153,7 +153,7 @@ GODEBUG=gctrace=1 ./app
 
 - map 删除不缩容：清理后重建，或 `clear(m)`（Go 1.21+）。
 - 子串/子切片会保留底层数组：`strings.Clone`、`slices.Clone`，或复制到新缓冲。
-- Go 1.27+ 可用 `goroutineleak` profile 自动发现"永远阻塞"的 goroutine。
+- `goroutineleak` profile（Go 1.27 GA）能自动发现"永远阻塞"的 goroutine，用法见 `01-profiling.md` 第 2 节。
 
 ## 9. 分配改造清单
 

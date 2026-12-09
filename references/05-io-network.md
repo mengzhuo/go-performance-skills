@@ -94,7 +94,7 @@ var client = &http.Client{
 - 背压与限流保护下游；超时与重试要有预算（避免重试风暴）。
 - 用 trace/flight recorder 定位"慢在哪一段"，而不是只看总耗时。
 
-## 9 库实践：HTTP、网络、JSON、日志、数据库与压缩
+## 9. 库实践：HTTP、网络、JSON、日志、数据库与压缩
 
 > 以下手段来自常见库的官方文档，按本文件主题归类；编号 `I25`–`I60`，出处见 [11-method-index.md](11-method-index.md)。
 >

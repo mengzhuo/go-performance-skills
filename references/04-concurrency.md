@@ -23,7 +23,6 @@
 g, ctx := errgroup.WithContext(ctx)
 g.SetLimit(runtime.GOMAXPROCS(0) * 2) // IO 型可 >GOMAXPROCS；CPU 型按 GOMAXPROCS 设
 for _, job := range jobs {
-	job := job
 	g.Go(func() error { return process(ctx, job) })
 }
 if err := g.Wait(); err != nil {
@@ -76,8 +75,25 @@ type Sharded struct {
 	maps  [32]map[string]int
 }
 
+func NewSharded() *Sharded {
+	s := &Sharded{}
+	for i := range s.maps {
+		s.maps[i] = make(map[string]int) // 必须先初始化，否则写入 nil map 会 panic
+	}
+	return s
+}
+
+func hashString(s string) uint32 { // FNV-1a 32 位
+	h := uint32(2166136261)
+	for i := 0; i < len(s); i++ {
+		h ^= uint32(s[i])
+		h *= 16777619
+	}
+	return h
+}
+
 func (s *Sharded) Inc(k string) {
-	i := hash(k) % 32
+	i := hashString(k) % 32
 	s.locks[i].Lock()
 	s.maps[i][k]++
 	s.locks[i].Unlock()
@@ -132,7 +148,7 @@ type padded struct {
 | 持锁启动 goroutine 并等待 | 死锁 | 先释放锁 |
 | 循环变量捕获（Go < 1.22） | 都用最后一个值 | 1.22+ 已修复；旧版显式复制 |
 
-Go 1.27+ 可用 `goroutineleak` profile 自动发现"永远阻塞"的 goroutine：
+`goroutineleak` profile（Go 1.27 GA）能自动发现"永远阻塞"的 goroutine；完整用法见 `01-profiling.md` 第 2 节：
 
 ```bash
 go tool pprof -http=:0 http://127.0.0.1:6060/debug/pprof/goroutineleak
@@ -156,7 +172,7 @@ go tool pprof -http=:0 http://127.0.0.1:6060/debug/pprof/goroutineleak
 - 依赖 `runtime.Gosched()` 修复竞态。
 - 用 `sync.Map` 替代普通 map，却没有读多写少/键稳定的前提。
 
-## 11 库实践：池、并发合并与限流
+## 11. 库实践：池、并发合并与限流
 
 > 以下手段来自常见库的官方文档，按本文件主题归类；编号 `C19`–`C24`，出处见 [11-method-index.md](11-method-index.md)。
 

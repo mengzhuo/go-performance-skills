@@ -5,7 +5,7 @@
 ## 1. 内联
 
 - 成本预算约 80 个 AST 节点；超预算不内联。
-- 闭包、`defer`、`recover`、`select`、`//go:noinline`、无函数体等会阻止内联。
+- `defer`、`recover`、`go` 语句会阻止内联；闭包与 `select` 在 Go 1.27 上可以内联（`-d=inlfuncswithclosures` 默认 1），旧版本更保守，升级后以 `-m=2` 复测。`//go:noinline` 与无函数体同样阻止内联。
 - 小函数拆出来常能同时获得内联与栈分配；但过度拆分增大代码体积、挤占指令缓存。
 
 ```bash

@@ -81,7 +81,7 @@
 | 为性能牺牲全部可读性 | 维护成本高 | 只热路径用，注释原因 |
 | `map[string]any` 解析 JSON | 反射 + 断言 + 分配 | 结构体 / `RawMessage` |
 | 每请求新建 `http.Client` | 连接无法复用 | 全局复用 Transport |
-| 循环里 `time.After` | Timer 泄漏 | `time.NewTicker` |
+| 循环里 `time.After` | 每次迭代新建 Timer，到期前不释放 | `time.NewTimer` + `Stop`（必要时排空），或 `context.WithTimeout` + `cancel` |
 | 凭感觉加锁/去锁 | 竞争或死锁 | mutex/block profile |
 | 用 star 数选库 | 与质量无关 | 评分卡 + 安全审查 |
 | 优化后保留双路径 | 代码膨胀 | 保留开关一版后删除 |

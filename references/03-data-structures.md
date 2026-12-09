@@ -81,7 +81,7 @@ s, ok := strings.Cut(line, ":") // 比 SplitN 少一次分配
 - 空结构体 `struct{}` 不占空间，可用于集合值。
 
 ```go
-type Bad struct {  // 32 bytes（示意）
+type Bad struct {  // 24 bytes（实测 amd64/arm64）
 	a bool   // 1 + 7 padding
 	b int64
 	c bool   // 1 + 7 padding
@@ -119,7 +119,7 @@ type Good struct {
 - 依赖 `append` 的扩容策略做容量规划。
 - 用 `container/list` 替代切片（几乎总是更慢）。
 
-## 10 库实践：缓存、哈希与反射
+## 10. 库实践：缓存、哈希与反射
 
 > 以下手段来自常见库的官方文档，按本文件主题归类；编号 `D25`–`D35`，出处见 [11-method-index.md](11-method-index.md)。
 

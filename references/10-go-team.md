@@ -17,12 +17,12 @@
 | `inlineClosureCalledOnceCost` | 800 | 只被调用一次的闭包预算 |
 | PGO 热函数预算 | 2000 | 命中 profile 的热函数放宽到 2000 |
 
-默认只内联**叶子函数、单行函数、panic**；`-l=4` 才允许非叶子函数。闭包默认不内联（"not inlining functions with closures"）。
+默认预算 80，每次非叶子调用额外计 57——所以默认可内联的是**小函数且至多一次调用**，并非"只有叶子函数"；`-l=4` 把这次调用成本降到 1（更激进），不是允许非叶子函数的前提。`defer`/`recover`/`go` 仍会阻止内联；闭包在 Go 1.27 默认允许内联（`-d=inlfuncswithclosures` 默认 1），旧版本默认拒绝。
 
 **对业务代码的含义：**
 
 - 热路径函数控制在 ~80 成本以内；把大函数拆小，否则热调用点内联不进去（大函数预算只有 20）。
-- 避免在可内联函数里使用闭包、`defer`、`go`、`select`、`recover`。
+- 收敛可内联函数的形状：少 `defer`/`recover`/`go`；把错误处理与快路径分开，避免调用次数把成本推过预算。
 - 用 `-gcflags=-m=2` 看 `cannot inline ...: reason`，按原因改，而不是猜；`-m=3` 更细（含内联体与更多决策），排查时按需升级。
 - PGO 会把热函数预算提到 2000——先 profile，再 PGO，收益来自这里。
 
@@ -107,7 +107,7 @@ benchstat old.txt new.txt
 - 任何非原子访问共享变量，都要注释说明它被什么保护。
 - 原则："Don't be too clever." 性能重要，正确性更重要。
 
-**阻塞语义**：`mutex` 会阻塞 M；`gopark` 只阻塞 G。业务代码里优先用 channel/`sync.Cond`/信号量让 G 阻塞，避免长时间占用 M（例如阻塞式 syscall 会占住线程）。
+**阻塞语义（运行时内部）**：`runtime` 的 `mutex` 直接阻塞 M、不经过调度器；`gopark` 只阻塞 G。业务代码用的 `sync.Mutex` 走信号量，阻塞的是 G，可以借用的是这条原则：能让 G 阻塞就别占住 M（阻塞式 syscall 会占住线程）。
 
 **其他事实：** goroutine 初始栈约 2K，按需增长；增长需要复制栈，深递归/大栈帧有成本。
 
