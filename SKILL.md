@@ -23,7 +23,6 @@ description: "编写高效 Go 代码与性能调优：剖析、内存/GC、数�
 | 官方与社区出处 | `references/09-sources.md` |
 | Go 维护者在官方仓库里的优化方法 | `references/10-go-team.md` |
 | 每条优化方法的编号与参考链接（机器可读） | `references/11-method-index.md` |
-| 真实终端库的优化案例（Cell/SIMD/scrollback/render diff/并发） | `references/12-govt-terminal-case-study.md` |
 
 ## 三条铁律
 
