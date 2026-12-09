@@ -331,3 +331,20 @@
 | G22 | json/v2 | 解码更快；v2 更严格（v1 兼容） | [Go 1.27](https://go.dev/doc/go1.27) |
 | G23 | size-specialized malloc | <80B 分配 | [Go 1.27](https://go.dev/doc/go1.27) |
 | G24 | 容器感知 GOMAXPROCS | 按 cgroup 限额 | [Go 1.25](https://go.dev/doc/go1.25) |
+
+
+## 案例方法补充（按主题归入 02/03/04/06/08）
+
+| ID | 方法 | 要点 | 参考 |
+|---|---|---|---|
+| M26 | 长生命周期缓冲复用 | Clear 保留容量，淘汰切片回收，显式 Release | [02](02-memory-gc.md#10-长生命周期缓冲的复用) |
+| M27 | 字节预算免分配 | rowByteLen 替代逐行 rowText | [02](02-memory-gc.md#10-长生命周期缓冲的复用) |
+| D36 | 固定宽度记录布局 | 大字段/指针在前，offset 测试固定 | [03](03-data-structures.md#111-固定宽度记录布局) |
+| D37 | 环形索引条件 wrap | 避免 % len，不强行 2 的幂 | [03](03-data-structures.md#112-环形缓冲) |
+| D38 | 判空状态位优先 | Blank/Valid 标志先于扫描 | [03](03-data-structures.md#113-判空状态位优先wordsimd-次之) |
+| D39 | 精确 Gen 比较 | 版本号替代逐字段；hash 不能替代相等 | [03](03-data-structures.md#114-版本号比较而不是-hash) |
+| D40 | 不可变快照 COW | singleton + 指针 + 写时复制 | [03](03-data-structures.md#115-不可变快照与-copy-on-write) |
+| D41 | 静态 map 改 switch | 动态集合保留 map | [03](03-data-structures.md#116-固定-map-switch数组) |
+| C25 | RWMutex 边界 | 只用于读多写少/长临界区 | [04](04-concurrency.md#12-rwmutex-的适用边界) |
+| K21 | SIMD offset 同步 | 字段重排后同步汇编 offset | [06](06-compiler-build.md#1011-simd-kernel-与结构体-offset-同步) |
+| R13 | 复杂度门槛 | gocyclo 25 + 基线 allowlist | [08](08-checklist.md#g-长生命周期与比较链检查) |

@@ -166,3 +166,28 @@ go tool pprof -http=:0 http://127.0.0.1:6060/debug/pprof/goroutineleak
 - **结构化并发**：conc 的 `pool`/`WaitGroup` 封装限制并发并聚合错误，仍是库层封装（[conc](https://github.com/sourcegraph/conc)）。
 - **请求合并**：`singleflight` 把同一 key 的并发调用合并成一次，只适用于幂等读（[singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight)）。
 - **令牌桶限流**：`x/time/rate` 平滑限流，避免每请求起定时器；突发与速率按业务调（[x/time/rate](https://pkg.go.dev/golang.org/x/time/rate)）。
+
+
+## 12. RWMutex 的适用边界
+
+RWMutex 不是 Mutex 的通用替代：
+
+- 只有读多写少、读临界区足够长、确实有并发读时才可能划算。
+- RWMutex 有 reader count 原子操作；短临界区、单 reader、写多场景通常更慢。
+- 临界区内不要做 IO/网络/磁盘。
+- 读路径返回快照时，要保证被读对象在 RLock 期间不被写。
+
+案例判断：
+
+| 锁 | 选择 | 原因 |
+|---|---|---|
+| 终端快照锁 | RWMutex | Snapshot 可并发，Write/Resize 独占 |
+| 订阅表锁 | RWMutex | 读 subscribers 频繁，订阅变更少 |
+| PTY 指针锁 | Mutex | 只做几次指针读取，临界区纳秒级 |
+| 退出状态锁 | Mutex | 读取少，临界区极短 |
+
+检查清单：
+
+- [ ] 读路径真的比写路径频繁？
+- [ ] 读临界区包含足以抵消 RWMutex 开销的工作？
+- [ ] 是否可以先缩小锁范围，而不是换 RWMutex？

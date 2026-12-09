@@ -166,3 +166,28 @@ GODEBUG=gctrace=1 ./app
 | 闭包捕获大对象 | 整体逃逸 | 只捕获必要字段 |
 | 每个请求新建 buffer | 分配 + GC | `sync.Pool` |
 | 大 map 反复增删 | 不缩容、rehash | 定期重建或分片 |
+
+
+## 10. 长生命周期缓冲的复用
+
+固定容量行缓冲、scrollback、历史记录这类结构，释放后立刻重建会造成大块分配/GC 抖动。
+
+方法：
+
+1. **清空但保留容量**：清历史只清逻辑行，保留 ring 的 buf 和 limit；下次填充不再 make。
+2. **回收记录切片**：被淘汰/裁剪的行 Cells 放入 spare 池；不要直接交给 GC。
+3. **显式释放 API**：需要真正归还内存时调用 Release；不要假设 Clear 一定释放。
+4. **字节预算用无分配长度**：逐行 rowText 会造字符串；用 rowByteLen 只统计 UTF-8 长度。
+5. **裁剪回调**：Truncate/KeepLast 接收 drop 回调，调用方决定回收还是释放。
+
+验证方式：
+
+- 断言 Clear 前后 ring capacity 不变。
+- 用 testing.AllocsPerRun 包住"清空 + 重填"循环，目标 0 allocs/op。
+- 用 ESC 清历史的路径必须和 API Clear 走同一实现，否则其中一个仍会整块释放。
+
+反模式：
+
+- Clear 里 buf = nil、limit = 0。
+- 裁剪时只置 Row{}，Cells 丢失。
+- 为了保留容量无限增长 spare 池，却没有显式释放入口。

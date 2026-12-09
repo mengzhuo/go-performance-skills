@@ -212,3 +212,24 @@ if cpu.X86.HasAVX2     { /* AVX2 路径 */ }
 - 用 `unsafe` 做未对齐原子/指针转换，在 arm64/riscv64 上崩溃。
 - 只在开发机（常见 amd64）跑基准，就断定 arm64 的优化有效。
 - 为某个架构手写汇编却没有纯 Go 回退，CI 无法覆盖其他平台。
+
+
+### 10.11 SIMD kernel 与结构体 offset 同步
+
+手写 SIMD/汇编只要直接写结构体字段，就把布局变成了 ABI。
+
+规则：
+
+- 结构体字段重排、尺寸变化后，必须全量搜索汇编里的硬编码 offset。
+- 例如 ASCII 填充 kernel 若默认 rune 在 offset 0，而重排后 offset 0 是
+  指针，会写坏内存；必须同步为实际 offset。
+- amd64 与 arm64 的 kernel 分开检查。
+- 用 unsafe.Sizeof/Offsetof 测试固定布局，CI 跑 purego + 交叉编译。
+- 每个 kernel 保留 scalar fallback；GODEBUG=cpu.all=off 验证回退。
+- 不要对 40 字节这类非 16/32 倍数的记录做想当然的 SIMD 拆分；先 benchmark。
+
+检查命令：
+
+    go test ./...
+    GOOS=linux GOARCH=arm64 go build ./...
+    GOOS=linux GOARCH=riscv64 go build ./...
